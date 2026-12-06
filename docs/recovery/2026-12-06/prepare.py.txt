@@ -1,0 +1,79 @@
+from pathlib import Path
+import sys,json,hashlib,copy,shutil,tempfile,runpy,datetime,subprocess
+R=Path(__file__).resolve().parent; B=R.parent
+sys.path[:0]=[str(B/'ingest-introductions'),str(B/'publish-workshop-images'),str(B/'last3-catalog'),str(B/'2007-publicering/web/scripts')]
+from bootdisk_ingest.workshop_introductions import inspect
+from bootdisk_publish.embedded import publish
+from bootdisk_catalog.embedded_images import import_images
+from frontend_contract import validate_frontend_data
+project=runpy.run_path(str(B/'2007-publicering/web/scripts/build-frontend-data.py'))['project_asset']
+load=lambda p:json.loads(Path(p).read_bytes())
+def write(p,d):
+ p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(d,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
+def sha(p):return 'sha256:'+hashlib.sha256(Path(p).read_bytes()).hexdigest()
+base=B/'tre-cder-2026-12-05/merged'; merged=R/'merged'
+assert not merged.exists();shutil.copytree(base,merged)
+index=load(merged/'index.json');rows={r['entry']:r for r in index['entries']};changes=[]
+for mid in ['kcd-13-2001','kcd-14-2001','kcd-4-2002']:
+ original=B/'dtx-last-three/final'/(mid+'-observe/manifest.json');oldref=sha(original)
+ report_path=B/'bilder-tre-cder'/(mid+'-v4')/'introductions.json';report=load(report_path)
+ with tempfile.TemporaryDirectory(dir=R) as temp:
+  verified=inspect(B/'dtx-last-three'/mid,original,Path(temp)/'verify')
+  assert verified==report,'observation no longer reproducible'
+ # A derived ingest manifest retains every original entry, byte observation and pointer.
+ manifest=load(original);manifest['derived_from']=oldref
+ manifest['workshop_introduction_report']=sha(report_path)
+ entries={e['source_id']:(i,e) for i,e in enumerate(manifest['entries'])}
+ for t in report['texts']:
+  if t['publication_eligible']:
+   entries[t['entry']][1].setdefault('evidence',{})['description_workshop']=t
+ enriched=R/'evidence'/(mid+'.json');write(enriched,manifest);newref=sha(enriched)
+ images=report_path.parent/'images/images.json'
+ published=R/mid/'published';publish(images,original,published)
+ # Existing catalog importer verifies every image resource against preserved bytes.
+ import_images(images,original,B/'dtx-last-three/final'/(mid+'-primary/catalog'),R/mid/'catalog')
+ assets={a['entry_source_id']:a for a in load(published/'publish-manifest.json')['assets']}
+ texts={t['entry']:t for t in report['texts'] if t['publication_eligible']}
+ blocked={t['entry'] for t in report['texts'] if not t['publication_eligible']}
+ medium=next(m for m in index['media'] if m['id']==mid)
+ medium.setdefault('supplemental_manifests',[]).append(newref)
+ for sid,(position,entry) in entries.items():
+  public_id=mid+'--'+sid;p=merged/(public_id.lower()+'.json')
+  if not p.exists():continue
+  d=load(p);before=copy.deepcopy(d);kinds=[]
+  if sid in assets and sid not in blocked and not any(a['kind'] in ('icon','screenshot') for a in d.get('assets',[])):
+   a=assets[sid];asset=project(a);asset['entry']=public_id
+   d['assets'].append(asset)
+   occurrence={'artifact_id':'artifact:sha256:'+a['original']['sha256'],'path':a['source_path']}
+   if occurrence not in d['occurrences']:d['occurrences'].append(occurrence)
+   rows[public_id]['icon']=asset;kinds.append('image')
+   for item in [a['original'],*a['derivatives']]:
+    src=published/'store'/item['object_key'];dest=R/'content/store'/item['object_key'];dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,dest)
+  value=((d['source_context'].get('description') or {}).get('value') or '').strip()
+  if sid in texts and (not value or value=='NoAdaware'):
+   observation={'value':texts[sid]['value'],'source_ref':{'entry':sid,'manifest':newref,'pointer':f'/entries/{position}/evidence/description_workshop/value'}}
+   d['source_context']['description']=observation
+   if d.get('source_catalog') is not None:d['source_catalog']['description']=copy.deepcopy(observation)
+   kinds.append('description')
+  if not kinds:continue
+  if 'description' in kinds:
+   def rebind(v):
+    if isinstance(v,dict):
+     for k,x in v.items():
+      if k=='manifest' and x==oldref:v[k]=newref
+      else:rebind(x)
+    elif isinstance(v,list):
+     for x in v:rebind(x)
+   rebind(d['source_context']);rebind(d.get('source_catalog'))
+   d['source_manifest']=newref;rows[public_id]['source_manifest']=newref
+  assert d['software']==before['software'] and d['curation_status']==before['curation_status']
+  write(p,d);write(R/'content/data'/p.name,d)
+  changes.append({'entry':public_id,'changes':kinds})
+write(merged/'index.json',index)
+validate_frontend_data(merged,len(index['entries']))
+changed={c['entry'].lower()+'.json' for c in changes}
+for p in base.glob('*.json'):
+ if p.name not in changed and p.name!='index.json':assert p.read_bytes()==(merged/p.name).read_bytes()
+write(R/'changes.json',changes)
+write(R/'registries/data/index.json',index)
+print('CHANGES',len(changes),'images',sum('image' in c['changes'] for c in changes),'descriptions',sum('description' in c['changes'] for c in changes))
