@@ -4,7 +4,38 @@ Bootdisk is a long-term project to preserve, document and make historical softwa
 
 This roadmap describes the current direction of the project. It is not a fixed promise; phases may overlap and priorities may change as source material and architectural needs become clearer.
 
-## Verified status — 17 October 2026
+## Current status — 6 December 2026
+
+Production contains **103 CDs and 4,645 source posts**. The latest recovery added
+34 original menu images and supplied/corrected 34 descriptions across 36 posts.
+See the [repository reconciliation](repository-reconciliation-2026-12-06.md) for
+verified heads, provenance, test limitations and remaining gaps. Deployment is
+not evidence that every relevant change is already merged in GitHub.
+
+Current priorities:
+
+1. Review and integrate the late-DTX and workshop recovery branches, preserving
+   the latest production baseline. Complete supplemental Catalog validation and
+   repeatable orchestration before claiming automatic recovery in future batches.
+2. Resolve five remaining image gaps and the withheld PropertiesPlus/Diskspace
+   mismatch. Continue source investigation of the 21 remaining empty descriptions;
+   do not turn optional identity enrichment into a manual queue for every CD.
+3. Evaluate Claude's original-K-CD design prototype on its separate Web branch.
+   The 18/2013 HTML menu is a provisional reference. Preview and user design
+   approval precede any merge/deployment. No production redesign is approved yet.
+4. Continue systematic CD intake, preserving PDFs, RTFs, HTML menus, images and
+   original descriptions through the existing contracts. Public original-menu,
+   PDF/course and HTML-version features have advanced beyond the historical
+   October pilot notes below; missing-source cases remain explicit.
+5. Keep the cover-completion milestone, later video courses and possible browser
+   execution as separate future work. No new emulator, OCR/AI or video platform
+   is part of this maintenance/design round.
+
+The following dated sections are historical checkpoints, not current counts or
+current blocking status. In particular, 13/2001, 14/2001 and 4/2002 are now
+published, with documented limitations; earlier notes saying otherwise are history.
+
+## Historical status — 17 October 2026
 
 Public release **1.2.0-rc21** contains **919 source posts across fourteen K-CDs**.
 K-CD 7/2001 adds 29 main-menu and 33 workshop posts, plus 29 original RTF documents.
@@ -305,7 +336,7 @@ Twenty-eight lesson documents are preserved separately, not published as courses
 These results are not deployed. Qualify localized screenshots and the remaining
 source exception before claiming complete new-source coverage.
 
-## Current focus
+## Historical focus — October 2026
 
 1. **Qualify the remaining source and artwork variants.** The observed 2002
    multiline Tools prose and nested Tools paths now pass qualification. Resolve

@@ -1,0 +1,17 @@
+import urllib.request,hashlib,json,sys,datetime
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+r=Path(__file__).resolve().parent
+files={}
+for group in sys.argv[1:] or ['content','registries']:
+ for p in (r/group).rglob('*'):
+  if p.is_file():files[p.relative_to(r/group).as_posix()]=p
+def check(item):
+ k,p=item
+ with urllib.request.urlopen('https://bootdisk.no/'+k+'?kontroll=workshop-dec5',timeout=30) as res:
+  body=res.read();assert res.status==200
+ assert hashlib.sha256(body).digest()==hashlib.sha256(p.read_bytes()).digest(),k
+ return k
+with ThreadPoolExecutor(4) as pool:done=list(pool.map(check,files.items()))
+print('HTTPS verified',len(done),'files')
+(r/('verified-'+'-'.join(sys.argv[1:] or ['all'])+'.json')).write_text(json.dumps({'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'files':done},indent=2))

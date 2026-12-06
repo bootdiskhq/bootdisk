@@ -32,6 +32,8 @@ The ownership rule is defined by
 | [0009](0009-json-first-catalog-storage.md) | Use JSON as the authoritative catalog storage format | Project catalog persistence |
 | [0010](0010-resumable-intake-coordination.md) | Resumable local intake checkpoints | Cross-repository orchestration |
 
+| [0011](0011-publication-recovery-ledger.md) | Publication recovery ledger — **Proposed** | Cross-repository release evidence |
+
 ## Component ADR registry
 
 The records below are authoritative in their component repositories and are linked

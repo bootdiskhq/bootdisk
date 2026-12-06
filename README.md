@@ -6,6 +6,13 @@ The project preserves source evidence first, keeps provenance explicit, and lets
 
 > **Ingest observes more than it interprets.**
 
+## Current delivery status
+
+See the [roadmap](docs/roadmap.md) and [6 December repository reconciliation](docs/repository-reconciliation-2026-12-06.md).
+The public archive has 103 CDs and 4,645 source posts. The latest recovery is
+published, while its integration branches remain under review; main alone is
+not yet a complete reproduction of that supplemented release.
+
 ## What Bootdisk is building
 
 Bootdisk is intended to support material such as:

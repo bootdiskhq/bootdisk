@@ -1,0 +1,14 @@
+[
+  {
+    "file": "prepare.py.txt",
+    "sha256": "a8506ff3b597255b23d4b91afc51272825a0b56c02cbd9ae6e983d4c34a8a1dd"
+  },
+  {
+    "file": "normalize.py.txt",
+    "sha256": "6849ec5b3b5dbb67ead292b3430985cea1dc984218332998ab8aadb2d8f4520b"
+  },
+  {
+    "file": "check-live.py.txt",
+    "sha256": "5c82657021c4521f44ca2a859d2b1cfe190f5cabaae764de706c2b833ebe164b"
+  }
+]

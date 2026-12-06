@@ -1,0 +1,41 @@
+from pathlib import Path
+import json,hashlib,copy,subprocess,sys
+R=Path(__file__).resolve().parent
+load=lambda p:json.loads(p.read_bytes())
+def write(p,d):p.write_text(json.dumps(d,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
+def ref(p):return 'sha256:'+hashlib.sha256(p.read_bytes()).hexdigest()
+idx=load(R/'merged/index.json');rows={r['entry']:r for r in idx['entries']}
+for p in (R/'evidence').glob('*.json'):
+ old=ref(p);m=load(p)
+ for e in m['entries']:
+  t=e.get('evidence',{}).get('description_workshop')
+  if t:
+   t['value']=t['value'].replace('\r\n','\n').replace('\r','\n')
+   t['presentation_normalization']='CRLF and CR to LF; original bytes retained in parts'
+ write(p,m);new=ref(p)
+ for medium in idx['media']:
+  medium['supplemental_manifests']=[new if v==old else v for v in medium.get('supplemental_manifests',[])]
+ for f in (R/'content/data').glob('*.json'):
+  d=load(f)
+  if d['source_manifest']!=old:continue
+  def rebind(v):
+   if isinstance(v,dict):
+    for k,x in v.items():
+     if k=='manifest' and x==old:v[k]=new
+     else:rebind(x)
+   elif isinstance(v,list):
+    for x in v:rebind(x)
+  rebind(d['source_context']);rebind(d.get('source_catalog'))
+  for context in [d['source_context'],d.get('source_catalog')]:
+   if context and context.get('description'):
+    context['description']['value']=context['description']['value'].replace('\r\n','\n').replace('\r','\n')
+  d['source_manifest']=new;rows[d['entry']]['source_manifest']=new
+  write(f,d);write(R/'merged'/f.name,d)
+write(R/'merged/index.json',idx);write(R/'registries/data/index.json',idx)
+web=R.parent/'2007-publicering/web/scripts';sys.path.insert(0,str(web))
+from frontend_contract import validate_frontend_data
+validate_frontend_data(R/'merged',4645)
+oldreg=load(R/'registries/data/public-updates.json')
+# Preserve actual release time from the first record invocation.
+subprocess.run([sys.executable,str(web/'public_updates.py'),'record',str(R.parent/'tre-cder-2026-12-05/merged'),str(R/'merged'),'--expect-added','0','--expect-updated','36','--expect-unchanged','4609','--register',str(R.parent/'tre-cder-2026-12-05/registries/data/public-updates.json'),'--release-id','workshop-evidence-2026-12-05','--published-at','2026-12-05T22:55:58Z','--output',str(R/'register-normalized.json')],check=True)
+(R/'registries/data/public-updates.json').write_bytes((R/'register-normalized.json').read_bytes())
