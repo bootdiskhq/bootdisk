@@ -76,3 +76,5 @@ Browser execution is a roadmap proposal, not an accepted architecture decision.
 Create a project-level ADR before implementation because runtime isolation,
 launch-profile provenance and public hosting cross component boundaries. Likewise,
 the generic course/attachment contract needs an explicit decision before rollout.
+
+- [ADR-0012: Independent screenshot coverage](0012-independent-screenshot-coverage.md) — accepted 10 December 2026.

@@ -427,3 +427,10 @@ frontend redesign. Preserve source-reported version/license separately from
 curated product identity when adding their public display. PDF/video playback,
 automatic archive-driver selection and complete-disc/runtime certification remain
 separate follow-ups.
+
+
+## Independent screenshot intake — 10 December 2026
+
+Implemented in normal intake: separate lesson-screenshot observation, source-bound replay of reviewed images, Catalog/Publish verification, preservation of existing decisions, and per-entry coverage gates before and after collection assembly. Icons cannot hide missing screenshots. Acceptance: 205 posts on three original CDs, 197 screenshots, eight explicit source exceptions; see [acceptance](automatic-screenshot-acceptance.md) and [ADR-0012](adr/0012-independent-screenshot-coverage.md).
+
+Follow-up: qualify new unsupported workshop formats from concrete sources; resolve composited FreshIcons scenes, wrong/absent pointers and lesson-version discrepancies. Do not fabricate images or create a mandatory identification queue for those source limitations. The 31 existing visual reviews replay on exact original evidence without another human pass.

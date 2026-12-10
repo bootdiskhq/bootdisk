@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import runpy
 
 SCHEMA = 'bootdisk-intake-run-1'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
@@ -227,6 +228,19 @@ def merge_data(sources, output):
     write(output / 'index.json', index)
 
 
+def check_screenshot_coverage(data,groups,medium=None):
+    """Neither an icon nor a screenshot on another source post satisfies coverage."""
+    for group in groups:
+        for row in group['entries']:
+            require(row['status'] in ('selected','existing','unresolved'),'Unknown screenshot coverage status')
+            if row['status']=='unresolved':continue
+            route=(medium+'--' if medium else '')+row['entry']
+            card=read(Path(data)/(route.lower()+'.json'))
+            ref=card.get('source_manifest') or card.get('source_context',{}).get('key',{}).get('manifest')
+            require(ref==group['manifest'] and any(a['kind']=='screenshot' for a in card['assets']),
+                    'Screenshot missing or rebound: '+route)
+
+
 class Pipeline:
     def __init__(self, run):
         self.run = run
@@ -244,6 +258,27 @@ class Pipeline:
                     subprocess.run(command, env=self.env, check=True, stdout=target, stderr=log)
             else:
                 subprocess.run(command, env=self.env, check=True, stdout=log, stderr=log)
+
+    def lesson_screenshots(self, source, manifest, catalog, data, stage):
+        """Always account for screenshots separately from icons, before collection."""
+        self.command(stage, '-m', 'bootdisk_ingest.workshop_screenshots', source, manifest, stage/'observed')
+        coverage=read(stage/'observed/coverage.json')
+        selected={r['entry'] for r in coverage['entries'] if r['status']=='selected'}
+        manifest_ids={e['source_id'] for e in read(manifest)['entries']}
+        require(len(coverage['entries'])==len(manifest_ids) and {r['entry'] for r in coverage['entries']}==manifest_ids,
+                'Incomplete screenshot coverage report')
+        if selected:
+            images=stage/'observed/images/images.json'
+            self.command(stage, '-m','bootdisk_catalog.embedded_images',images,manifest,catalog,'--output',stage/'catalog')
+            self.command(stage, '-m','bootdisk_publish.embedded',images,manifest,'--output',stage/'published')
+            self.command(stage, '-m','bootdisk_catalog.presentation',stage/'catalog',manifest,output=stage/'presentation.json')
+            helper=runpy.run_path(str(Path(__file__).with_name('attach_lesson_images.py')))['attach']
+            projector=runpy.run_path(str(self.web/'build-frontend-data.py'))['project_asset']
+            helper(data,stage/'presentation.json',stage/'published/publish-manifest.json',stage/'observed/coverage.json',stage/'data',projector)
+        else:
+            shutil.copytree(data,stage/'data')
+        check_screenshot_coverage(stage/'data',[coverage])
+        write(stage/'screenshot-coverage.json',coverage)
 
     def disc(self, m):
         if m.get('archive_driver') == 'bsdtar':
@@ -313,6 +348,7 @@ class Pipeline:
             self.command(p,self.web/'attach-source-documents.py',main/'data',p/'published.json','--output',p/'data')
             self.command(p,self.web/'source_pdfs.py',p/'data',source,p/'published/store')
         docs = step('documents', documents)
+        screenshots = step('screenshots', lambda p:self.lesson_screenshots(source,manifest,main/'catalog',docs/'data',p))
         tools = None
         if m['profile'] == 'dtx-workshop':
             def workshop(p):
@@ -326,24 +362,28 @@ class Pipeline:
                 self.command(p,'-m','bootdisk_catalog.presentation',p/'catalog',tm,output=p/'presentation.json')
                 self.command(p,self.web/'build-frontend-data.py',p/'presentation.json',p/'published/publish-manifest.json','--medium',m['label'],'--output',p/'data')
             projected = step('workshop-project', project_tools)
+            tool_screenshots = step('workshop-screenshots', lambda p:self.lesson_screenshots(source,tools/'manifest.json',projected/'catalog',projected/'data',p))
         def combine(p):
-            screenshots = sum(bool(e.get('files',{}).get('discovered',{}).get('screenshot',{}).get('exists')) for e in data['entries'])
-            write(p/'main.json',{'media':[{'id':prefix,'data':str(docs/'data'),'image_requirements':{'minimum_counts':{'screenshot':screenshots}}}]})
+            screenshot_count = sum(any(a['kind']=='screenshot' for a in read(f)['assets']) for f in (screenshots/'data').glob('*.json') if f.name!='index.json')
+            write(p/'main.json',{'media':[{'id':prefix,'data':str(screenshots/'data'),'image_requirements':{'minimum_counts':{'screenshot':screenshot_count}}}]})
             self.command(p,self.web/'build-collection.py',p/'main.json','--output',p/'main')
-            stores = [main/'published/store', docs/'published/store']
+            stores = [main/'published/store', docs/'published/store', screenshots/'published/store']
             if tools:
-                write(p/'tools.json',{'media':[{'id':prefix,'data':str(projected/'data'),'image_requirements':{'minimum_counts':{'icon':len(read(tools/'manifest.json')['entries'])}}}]})
+                write(p/'tools.json',{'media':[{'id':prefix,'data':str(tool_screenshots/'data'),'image_requirements':{'minimum_counts':{'icon':len(read(tools/'manifest.json')['entries'])}}}]})
                 self.command(p,self.web/'append-source-posts.py',p/'main',p/'tools.json','--output',p/'data')
-                stores.append(projected/'published/store')
+                stores.extend([projected/'published/store',tool_screenshots/'published/store'])
             else:
                 shutil.copytree(p/'main',p/'data')
             union_store([s for s in stores if s.exists()],p/'published/store')
         combined = step('combine', combine)
+        groups=[read(screenshots/'screenshot-coverage.json')]+([read(tool_screenshots/'screenshot-coverage.json')] if tools else [])
+        check_screenshot_coverage(combined/'data',groups,prefix)
         cards = [read(combined/'data'/(e['entry'].lower()+'.json')) for e in read(combined/'data/index.json')['entries']]
         require(not any(d.get('source_catalog',{}).get('machine_tasks') for d in cards), 'Source-readiness has machine tasks')
         return combined, {'id':prefix,'status':'ready_for_review','entries':len(cards),
                          'rtf_documents':sum(len(d.get('source_documents',[])) for d in cards),
                          'coverage':coverage,
+                         'screenshot_coverage':groups,
                          'asset_issues':data.get('validation',{}),
                          'source_issues':[{'entry':d['entry'],'issues':d.get('source_catalog',{}).get('file_association',{})}
                                           for d in cards if d.get('source_catalog',{}).get('file_association',{}).get('issues')],
@@ -405,6 +445,10 @@ def execute(config, workspace, stop_after=None):
                 for field, label in [('source_issues', 'Kildeavvik'), ('unreadable_rtf', 'RTF uten lesbar tekst')]:
                     lines += [f'{label}: {len(r[field])}', '']
                     lines += ['- '+json.dumps(issue, ensure_ascii=False) for issue in r[field]]
+                screenshot_rows=[row for group in r.get('screenshot_coverage',[]) for row in group['entries']]
+                counts={status:sum(row['status']==status for row in screenshot_rows) for status in ('existing','selected','unresolved')}
+                lines += [f"Skjermbilder: {counts['existing']} eksisterende, {counts['selected']} hentet fra leksjoner, {counts['unresolved']} uavklart.", '']
+                lines += ['- '+row['title']+' ('+row['entry']+'): '+row['reason'] for row in screenshot_rows if row['status']=='unresolved']
                 assets = r.get('asset_issues', {})
                 for field in ('missing_referenced_files', 'missing_discovered_assets', 'warnings'):
                     if assets.get(field):
