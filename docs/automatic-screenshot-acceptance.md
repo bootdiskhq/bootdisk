@@ -9,7 +9,7 @@ The full ordinary coordinator, without a separate recovery command or manual dat
 | K-CD 4/2002 | 63 | 62 | 1 | 0 |
 | Total | 205 | 166 | 31 | 8 |
 
-The screenshots match the 31 visually checked original-source selections from the preceding recovery. These qualified selections are reused automatically using source hashes, while general discovery is separately tested on synthetic cases and original lesson frames. The generic search without reviewed overrides finds 25 images on these CDs; the reviews resolve aliases and ambiguous compositions without repeating human work.
+The screenshots match the 31 visually checked original-source selections from the preceding recovery. These qualified selections are reused automatically using source hashes, while general discovery is separately tested on synthetic cases and original lesson frames. The generic search without reviewed overrides finds 21 images on these CDs; the reviews resolve aliases and ambiguous compositions without repeating human work.
 
 `tools/intake.py` invokes the screenshot stage automatically for `dtx`, `dtx-workshop` and `html` inputs. Unsupported lesson-container absence preserves ordinary file images and produces coverage outcomes. Unexpected parser or resource failures block the CD. Both the primary and supplemental branches verify that a selected screenshot survives the same Catalog source and entry through final assembly.
 
